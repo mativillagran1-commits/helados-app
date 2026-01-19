@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Control de Helados</title>
+
+<style>
+:root{
+  --green:#39ff14;
+  --dark:#0b0f0c;
+  --card:#111;
+}
+
+body{
+  margin:0;
+  font-family: system-ui, -apple-system;
+  background:var(--dark);
+  color:white;
+}
+
+h1,h2{
+  text-align:center;
+  color:var(--green);
+  text-shadow:0 0 10px var(--green);
+}
+
+.tabs{
+  display:flex;
+  background:#000;
+}
+
+.tabs button{
+  flex:1;
+  padding:14px;
+  border:none;
+  background:#222;
+  color:white;
+  font-size:16px;
+}
+
+.tabs button.active{
+  background:var(--green);
+  color:black;
+}
+
+.view{ padding-bottom:20px; }
+
+.hidden{ display:none; }
+
+.card{
+  background:var(--card);
+  margin:12px;
+  padding:16px;
+  border-radius:16px;
+}
+
+button{
+  padding:10px 14px;
+  border:none;
+  border-radius:12px;
+  font-weight:600;
+}
+
+.green{ background:var(--green); }
+.gray{ background:#444; color:white; }
+.red{ background:#ff3b3b; color:white; }
+
+input{
+  width:80px;
+  padding:6px;
+  font-size:16px;
+  border-radius:8px;
+}
+
+.big{ font-size:22px; color:var(--green); }
+</style>
+</head>
+
+<body>
+
+<h1>🍦 Control Diario de Helados</h1>
+
+<div class="tabs">
+  <button class="active" onclick="mostrar('dia', this)">Día</button>
+  <button onclick="mostrar('historial', this)">Historial</button>
+  <button onclick="mostrar('total', this)">Total</button>
+</div>
+
+<!-- DIA -->
+<div id="dia" class="view">
+
+  <div class="card">
+    <h2>Producción</h2>
+    <input id="produccionInput" type="number" placeholder="Cantidad">
+    <button class="green" onclick="iniciarDia()">Iniciar día</button>
+    <p>Restantes: <span class="big" id="restantes">0</span></p>
+  </div>
+
+  <div class="card">
+    <h2>Efectivo</h2>
+    <input id="addEfectivo" type="number" value="1">
+    <button class="green" onclick="sumar('efectivo')">+</button>
+    <button class="gray" onclick="restar('efectivo')">−</button>
+    <p>Cantidad: <span id="efectivoCantidad">0</span></p>
+  </div>
+
+  <div class="card">
+    <h2>Transferencia</h2>
+    <input id="addTransferencia" type="number" value="1">
+    <button class="green" onclick="sumar('transferencia')">+</button>
+    <button class="gray" onclick="restar('transferencia')">−</button>
+    <p>Cantidad: <span id="transferCantidad">0</span></p>
+  </div>
+
+  <div class="card">
+    <h2>Merma</h2>
+    <input id="addMerma" type="number" value="1">
+    <button class="red" onclick="sumar('merma')">+</button>
+    <button class="gray" onclick="restar('merma')">−</button>
+    <p>Cantidad: <span id="mermaCantidad">0</span></p>
+  </div>
+
+  <div class="card">
+    <h2>Resumen del día</h2>
+    <p>Vendidos: <span id="vendidos">0</span></p>
+    <p>Total ventas: $<span class="big" id="totalVentas">0</span></p>
+  </div>
+
+  <div class="card">
+    <button class="gray" onclick="cerrarDia()">🔄 Cerrar día</button>
+  </div>
+
+</div>
+
+<!-- HISTORIAL -->
+<div id="historial" class="view hidden">
+  <div id="listaHistorial"></div>
+</div>
+
+<!-- TOTAL -->
+<div id="total" class="view hidden">
+  <div class="card">
+    <h2>Total histórico</h2>
+    <p>Helados vendidos: <span id="totalHelados">0</span></p>
+    <p>Total efectivo: $<span id="totalEfectivo">0</span></p>
+    <p>Total transferencia: $<span id="totalTransfer">0</span></p>
+    <p>Total general: $<span class="big" id="totalGeneral">0</span></p>
+    <p>Total mermas: <span id="totalMerma">0</span></p>
+  </div>
+</div>
+
+<script>
+const PRECIO = 1000;
+
+let state = JSON.parse(localStorage.getItem("heladosApp")) || {
+  diaActual: null,
+  historial: []
+};
+
+function guardar(){
+  localStorage.setItem("heladosApp", JSON.stringify(state));
+}
+
+function mostrar(v, btn){
+  document.querySelectorAll(".view").forEach(x=>x.classList.add("hidden"));
+  document.getElementById(v).classList.remove("hidden");
+  document.querySelectorAll(".tabs button").forEach(b=>b.classList.remove("active"));
+  btn.classList.add("active");
+  render();
+}
+
+function iniciarDia(){
+  if(state.diaActual) return alert("Ya hay un día activo");
+  const prod = +produccionInput.value;
+  if(!prod) return alert("Ingresa producción");
+  state.diaActual = {
+    fecha: new Date().toLocaleDateString(),
+    produccion: prod,
+    efectivo: 0,
+    transferencia: 0,
+    merma: 0
+  };
+  guardar(); render();
+}
+
+function sumar(tipo){
+  if(!state.diaActual) return;
+  const n = +document.getElementById("add"+cap(tipo)).value || 1;
+  state.diaActual[tipo] += n;
+  guardar(); render();
+}
+
+function restar(tipo){
+  if(!state.diaActual) return;
+  const n = +document.getElementById("add"+cap(tipo)).value || 1;
+  state.diaActual[tipo] = Math.max(0, state.diaActual[tipo] - n);
+  guardar(); render();
+}
+
+function cerrarDia(){
+  if(!state.diaActual) return;
+  if(confirm("¿Cerrar y guardar el día?")){
+    state.historial.push(state.diaActual);
+    state.diaActual = null;
+    guardar(); render();
+  }
+}
+
+function cap(t){ return t.charAt(0).toUpperCase()+t.slice(1); }
+
+function render(){
+  if(state.diaActual){
+    const d = state.diaActual;
+    const vendidos = d.efectivo + d.transferencia;
+    restantes.textContent = d.produccion - vendidos - d.merma;
+    efectivoCantidad.textContent = d.efectivo;
+    transferCantidad.textContent = d.transferencia;
+    mermaCantidad.textContent = d.merma;
+    vendidosEl = document.getElementById("vendidos");
+    vendidosEl.textContent = vendidos;
+    totalVentas.textContent = vendidos * PRECIO;
+  } else {
+    restantes.textContent = 0;
+    efectivoCantidad.textContent = 0;
+    transferCantidad.textContent = 0;
+    mermaCantidad.textContent = 0;
+    vendidos.textContent = 0;
+    totalVentas.textContent = 0;
+  }
+
+  listaHistorial.innerHTML = state.historial.map(d=>`
+    <div class="card">
+      <b>${d.fecha}</b><br>
+      Producción: ${d.produccion}<br>
+      Vendidos: ${d.efectivo + d.transferencia}<br>
+      Merma: ${d.merma}<br>
+      Total: $${(d.efectivo + d.transferencia) * PRECIO}
+    </div>
+  `).join("");
+
+  let te=0, tt=0, tm=0, th=0;
+  state.historial.forEach(d=>{
+    te += d.efectivo * PRECIO;
+    tt += d.transferencia * PRECIO;
+    tm += d.merma;
+    th += d.efectivo + d.transferencia;
+  });
+
+  totalHelados.textContent = th;
+  totalEfectivo.textContent = te;
+  totalTransfer.textContent = tt;
+  totalGeneral.textContent = te + tt;
+  totalMerma.textContent = tm;
+}
+
+render();
+</script>
+
+</body>
+</html>
